@@ -14,6 +14,22 @@ Live site: https://owner-portal-ten.vercel.app
 - **Emails:** new order, confirmation, shipped and delivered, through Resend
 - Light and dark mode, and a phone layout
 
+## Architecture
+
+```mermaid
+flowchart LR
+    S1[Dhanak] -->|orders, visits, reviews| I[Ingest and public API]
+    S2[BoxIt] -->|orders, visits| I
+    I --> D[(PostgreSQL)]
+    O[Store owner] -->|sign in| B[Dashboard]
+    B <--> D
+    B -->|photos| V[Vercel Blob]
+    I --> E[Resend emails]
+    B -->|status changes| E
+```
+
+Each owner sees and changes only their own store.
+
 ## Built with
 
 Next.js, Prisma, PostgreSQL (Supabase), NextAuth, Tailwind CSS and Vercel Blob.
@@ -39,3 +55,7 @@ npm run dev   # http://localhost:3000
 ## Database security
 
 Run `supabase-rls.sql` in the Supabase SQL editor after creating the tables. It turns on row level security, so Supabase's public key cannot read or change store data.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
