@@ -5,7 +5,7 @@
 //   productId, productName, customerEmail, customerName, rating, title, body, createdAt
 //   (customerEmail, customerName, title, createdAt are optional)
 //
-// Body: JSON { storeId: string, rows: CsvRow[] }
+// Body: JSON { rows: CsvRow[] }. The store comes from the session.
 // Returns: { imported: number, skipped: number, errors: string[] }
 
 import { NextRequest, NextResponse } from "next/server";
@@ -25,12 +25,13 @@ interface CsvRow {
 
 export async function POST(req: NextRequest) {
     const session = await auth();
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.user?.storeId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { storeId, rows }: { storeId: string; rows: CsvRow[] } = await req.json();
+    const storeId = session.user.storeId;
+    const { rows }: { rows: CsvRow[] } = await req.json();
 
-    if (!storeId || !Array.isArray(rows) || rows.length === 0) {
-        return NextResponse.json({ error: "storeId and rows[] are required" }, { status: 400 });
+    if (!Array.isArray(rows) || rows.length === 0) {
+        return NextResponse.json({ error: "rows[] is required" }, { status: 400 });
     }
 
     let imported = 0;

@@ -10,7 +10,7 @@ import { auth } from "@/lib/auth";
 // ─── GET — list reviews ──────────────────────────────────────────────────────
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
-    const storeId = searchParams.get("storeId") ?? undefined;
+    let storeId = searchParams.get("storeId") ?? undefined;
     const productId = searchParams.get("productId") ?? undefined;
     const rating = searchParams.get("rating") ? Number(searchParams.get("rating")) : undefined;
     const source = searchParams.get("source") ?? undefined;
@@ -23,7 +23,8 @@ export async function GET(req: NextRequest) {
     const calledFromDashboard = searchParams.get("dashboard") === "1";
     if (calledFromDashboard) {
         const session = await auth();
-        if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        if (!session?.user?.storeId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        storeId = session.user.storeId;
     }
 
     const where: Record<string, unknown> = { status: "published" };

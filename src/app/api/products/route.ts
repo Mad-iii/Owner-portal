@@ -27,7 +27,10 @@ export async function PUT(req: NextRequest) {
     if (!session?.user?.storeId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const id = new URL(req.url).searchParams.get("id")!;
     const body = await req.json();
-    const product = await prisma.product.update({ where: { id }, data: body });
+    const { storeId } = session.user;
+    const existing = await prisma.product.findFirst({ where: { id, storeId }, select: { id: true } });
+    if (!existing) return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    const product = await prisma.product.update({ where: { id }, data: { ...body, storeId } });
     return NextResponse.json(product);
 }
 
@@ -35,6 +38,7 @@ export async function DELETE(req: NextRequest) {
     const session = await auth();
     if (!session?.user?.storeId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const id = new URL(req.url).searchParams.get("id")!;
-    await prisma.product.delete({ where: { id } });
+    const { count } = await prisma.product.deleteMany({ where: { id, storeId: session.user.storeId } });
+    if (count === 0) return NextResponse.json({ error: "Product not found" }, { status: 404 });
     return NextResponse.json({ ok: true });
 }
