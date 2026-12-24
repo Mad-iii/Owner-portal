@@ -1,37 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-function corsHeaders() {
-    return {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type",
-    };
-}
-
-export async function OPTIONS() {
-    return new NextResponse(null, { headers: corsHeaders() });
-}
-
+// Orders hold addresses and phone numbers: only the signed-in store owner may
+// read them, and only for their own store.
 export async function GET(req: NextRequest) {
-    const { searchParams } = new URL(req.url);
-    const email = searchParams.get("email");
-    const storeSlug = searchParams.get("store");
-
-    if (!email || !storeSlug) {
-        return NextResponse.json({ error: "Missing params" }, { status: 400, headers: corsHeaders() });
+    const session = await auth();
+    if (!session?.user?.storeId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const store = await prisma.store.findUnique({ where: { slug: storeSlug } });
-    if (!store) {
-        return NextResponse.json({ error: "Store not found" }, { status: 404, headers: corsHeaders() });
+    const { searchParams } = new URL(req.url);
+    const email = searchParams.get("email");
+
+    if (!email) {
+        return NextResponse.json({ error: "Missing params" }, { status: 400 });
     }
 
     const orders = await prisma.order.findMany({
-        where: { storeId: store.id, customerEmail: email },
+        where: { storeId: session.user.storeId, customerEmail: email },
         include: { items: true },
         orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(orders, { headers: corsHeaders() });
+    return NextResponse.json(orders);
 }

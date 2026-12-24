@@ -35,6 +35,8 @@ export async function GET(req: NextRequest) {
     const [reviews, total] = await Promise.all([
         prisma.review.findMany({
             where,
+            // Reviewers' emails are for the signed-in dashboard only
+            omit: { customerEmail: !calledFromDashboard },
             orderBy: { createdAt: "desc" },
             skip,
             take: limit,
