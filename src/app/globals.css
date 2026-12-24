@@ -1,70 +1,118 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 :root {
-  --bg: #f8faff;
-  --bg-card: #ffffff;
-  --bg-subtle: #f0f4ff;
-  --border: #e2e8f8;
-  --border-strong: #c7d4f0;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --blue: #2563eb;
-  --blue-light: #eff6ff;
-  --blue-mid: #dbeafe;
-  --blue-dark: #1d4ed8;
-  --accent: #3b82f6;
-  --sidebar-bg: #ffffff;
-  --sidebar-border: #e2e8f8;
-  --sidebar-active-bg: #eff6ff;
-  --sidebar-active-text: #2563eb;
-  --sidebar-text: #64748b;
+  --canvas: #f6f5f8;
+  --surface: #ffffff;
+  --sunken: #f0eef4;
+  --line: #e3e0e9;
+  --line-strong: #cbc5d4;
+  --ink: #1f1529;
+  --ink-2: #574d62;
+  --ink-3: #746a80;
+  --accent: #b8005f;
+  --accent-fill: #c2006b;
+  --accent-soft: #fce8f3;
+  --danger: #a8231c;
+  --danger-soft: #fdeceb;
+  --success: #17653a;
+  --success-soft: #e0f3e7;
+  --star: #c47a00;
+
+  /* Order stages. Checked for colour-blind separation on each theme's surface. */
+  --st-pending: #c47a00;
+  --st-processing: #7a3fd0;
+  --st-shipped: #0a9fc0;
+  --st-delivered: #1f7f47;
+  --st-cancelled: #a49cad;
 }
 
 [data-theme="dark"] {
-  --bg: #0d1117;
-  --bg-card: #161b27;
-  --bg-subtle: #1e2740;
-  --border: #1e2d4a;
-  --border-strong: #2a3f66;
-  --text-primary: #f0f6ff;
-  --text-secondary: #94a3b8;
-  --text-muted: #475569;
-  --blue: #3b82f6;
-  --blue-light: #1e2d4a;
-  --blue-mid: #1e3a5f;
-  --blue-dark: #60a5fa;
-  --accent: #60a5fa;
-  --sidebar-bg: #111827;
-  --sidebar-border: #1e2d4a;
-  --sidebar-active-bg: #1e2d4a;
-  --sidebar-active-text: #60a5fa;
-  --sidebar-text: #64748b;
+  --canvas: #150e1b;
+  --surface: #1e1526;
+  --sunken: #2a1e34;
+  --line: #372a43;
+  --line-strong: #54435f;
+  --ink: #f4eff8;
+  --ink-2: #bdb1c8;
+  --ink-3: #9b8da8;
+  --accent: #ff7dbd;
+  --accent-fill: #cc1274;
+  --accent-soft: #41193a;
+  --danger: #ff9d96;
+  --danger-soft: #45201f;
+  --success: #7fd6a2;
+  --success-soft: #16382a;
+  --star: #e0a030;
+
+  --st-pending: #c98200;
+  --st-processing: #9068f0;
+  --st-shipped: #1aa9c9;
+  --st-delivered: #1f8048;
+  --st-cancelled: #75697f;
 }
 
-* {
-  box-sizing: border-box;
+@theme inline {
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-heading), system-ui, sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-star: var(--star);
+
+  /* The sidebar stays plum in both themes */
+  --color-plum: #25142f;
+  --color-plum-2: #3a2348;
+  --color-plum-ink: #cdbfd8;
 }
 
-body {
-  background: var(--bg);
-  color: var(--text-primary);
-  font-family: 'DM Sans', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  transition: background 0.2s, color 0.2s;
+@layer base {
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 3px;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

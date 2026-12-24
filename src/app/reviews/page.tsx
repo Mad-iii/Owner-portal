@@ -7,9 +7,9 @@ import { prisma } from "@/lib/prisma";
 import ReviewsClient from "./ReviewsClient";
 
 export default async function ReviewsPage({
-    searchParams,
+    searchParams: searchParamsPromise,
 }: {
-    searchParams: { productId?: string; rating?: string; source?: string; page?: string };
+    searchParams: Promise<{ productId?: string; rating?: string; source?: string; page?: string }>;
 }) {
     const session = await auth();
     if (!session) redirect("/login");
@@ -18,6 +18,7 @@ export default async function ReviewsPage({
     const storeId = (session as any).user?.storeId ?? (session as any).storeId;
     if (!storeId) redirect("/login");
 
+    const searchParams = await searchParamsPromise;
     const page = Math.max(1, Number(searchParams.page ?? 1));
     const limit = 20;
     const skip = (page - 1) * limit;

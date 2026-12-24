@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import { Eye, Users, MousePointer, TrendingUp, ShoppingCart, CheckCircle } from "lucide-react";
+import { Figures, ORDER_STATUSES, PageHeader, Panel, pkr, statusColor, statusLabel } from "@/components/ui";
 
 export default async function AnalyticsPage() {
     const session = await auth();
@@ -45,102 +45,71 @@ export default async function AnalyticsPage() {
     const deliveredOrders = revenueByStatus._count.id;
     const deliveredRevenue = revenueByStatus._sum.total ?? 0;
 
-    const orderStatusData = ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"].map(status => {
+    const orderStatusData = ORDER_STATUSES.map(status => {
         const found = orderStats.find(s => s.status === status);
         return { status, count: found?._count.id ?? 0, total: found?._sum.total ?? 0 };
     });
-
-    const statusColors: Record<string, string> = {
-        PENDING: "#a16207",
-        PROCESSING: "#7c3aed",
-        SHIPPED: "#2563eb",
-        DELIVERED: "#16a34a",
-        CANCELLED: "#dc2626",
-    };
-
-    const stats = [
-        { label: "Total Page Views", value: totalVisits.toLocaleString(), icon: Eye, color: "#2563eb" },
-        { label: "Unique Sessions", value: uniqueSessions.toLocaleString(), icon: Users, color: "#7c3aed" },
-        { label: "Total Orders", value: totalOrders.toLocaleString(), icon: ShoppingCart, color: "#0891b2" },
-        { label: "Delivered Orders", value: deliveredOrders.toLocaleString(), icon: CheckCircle, color: "#059669" },
-        { label: "Delivered Revenue", value: `PKR ${deliveredRevenue.toLocaleString()}`, icon: TrendingUp, color: "#16a34a" },
-        { label: "Pages Tracked", value: topPages.length.toLocaleString(), icon: MousePointer, color: "#d97706" },
-    ];
+    const maxCount = Math.max(...orderStatusData.map(s => s.count), 1);
 
     return (
-        <div style={{ padding: "32px" }}>
-            <div style={{ marginBottom: "24px" }}>
-                <h1 style={{ fontSize: "22px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "4px" }}>Analytics</h1>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>Store performance and visitor data</p>
-            </div>
+        <>
+            <PageHeader title="Analytics">How visitors use your store, and what they order.</PageHeader>
 
-            {/* Stats grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "16px", marginBottom: "24px" }}>
-                {stats.map((stat) => (
-                    <div key={stat.label} style={{
-                        background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", padding: "20px",
-                    }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
-                            <p style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em" }}>{stat.label}</p>
-                            <div style={{ width: "32px", height: "32px", borderRadius: "8px", background: stat.color + "18", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                                <stat.icon size={15} color={stat.color} />
-                            </div>
-                        </div>
-                        <p style={{ fontSize: "24px", fontWeight: 700, color: "var(--text-primary)" }}>{stat.value}</p>
-                    </div>
-                ))}
-            </div>
+            <div className="flex flex-col gap-5">
+                <Figures items={[
+                    { label: "Page views", value: totalVisits.toLocaleString() },
+                    { label: "Unique sessions", value: uniqueSessions.toLocaleString() },
+                    { label: "Pages tracked", value: topPages.length.toLocaleString() },
+                ]} />
+                <Figures items={[
+                    { label: "Total orders", value: totalOrders.toLocaleString() },
+                    { label: "Delivered orders", value: deliveredOrders.toLocaleString() },
+                    { label: "Delivered revenue", value: pkr(deliveredRevenue) },
+                ]} />
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "24px" }}>
-                {/* Order status breakdown */}
-                <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", overflow: "hidden" }}>
-                    <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)" }}>
-                        <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>Orders by Status</h2>
-                    </div>
-                    <div style={{ padding: "16px 24px", display: "flex", flexDirection: "column", gap: "12px" }}>
-                        {orderStatusData.map(({ status, count, total }) => (
-                            <div key={status} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                    <span style={{
-                                        padding: "2px 8px", borderRadius: "20px", fontSize: "11px", fontWeight: 600,
-                                        background: statusColors[status] + "18", color: statusColors[status],
-                                    }}>{status}</span>
-                                </div>
-                                <div style={{ textAlign: "right" }}>
-                                    <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>{count}</span>
-                                    {total > 0 && <span style={{ fontSize: "11px", color: "var(--text-muted)", marginLeft: "8px" }}>PKR {total.toLocaleString()}</span>}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
+                <div className="grid gap-5 lg:grid-cols-2">
+                    <Panel title="Orders by status">
+                        <ul className="flex flex-col gap-4 px-5 pb-5">
+                            {orderStatusData.map(({ status, count, total }) => (
+                                <li key={status}>
+                                    <Meter label={statusLabel(status)} value={count} max={maxCount} color={statusColor(status)} note={total > 0 ? pkr(total) : undefined} />
+                                </li>
+                            ))}
+                        </ul>
+                    </Panel>
 
-                {/* Top pages */}
-                <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", overflow: "hidden" }}>
-                    <div style={{ padding: "20px 24px", borderBottom: "1px solid var(--border)" }}>
-                        <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>Top Pages</h2>
-                    </div>
-                    <div style={{ padding: "16px 24px", display: "flex", flexDirection: "column", gap: "14px" }}>
-                        {topPages.map((p: any) => {
-                            const pct = Math.round((p._count.page / maxViews) * 100);
-                            return (
-                                <div key={p.page}>
-                                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                                        <span style={{ fontSize: "12px", fontWeight: 500, color: "var(--text-primary)", fontFamily: "monospace" }}>{p.page}</span>
-                                        <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>{p._count.page}</span>
-                                    </div>
-                                    <div style={{ height: "5px", background: "var(--bg-subtle)", borderRadius: "3px", overflow: "hidden" }}>
-                                        <div style={{ height: "100%", width: `${pct}%`, background: "linear-gradient(90deg, #2563eb, #60a5fa)", borderRadius: "3px" }} />
-                                    </div>
-                                </div>
-                            );
-                        })}
-                        {topPages.length === 0 && (
-                            <div style={{ textAlign: "center", padding: "24px", color: "var(--text-muted)", fontSize: "14px" }}>No visits yet.</div>
+                    <Panel title="Top pages">
+                        {topPages.length === 0 ? (
+                            <p className="px-5 pb-5 text-sm text-ink-2">No visits recorded yet.</p>
+                        ) : (
+                            <ul className="flex flex-col gap-4 px-5 pb-5">
+                                {topPages.map((p: any) => (
+                                    <li key={p.page}>
+                                        <Meter label={p.page} value={p._count.page} max={maxViews} color="var(--accent-fill)" />
+                                    </li>
+                                ))}
+                            </ul>
                         )}
-                    </div>
+                    </Panel>
                 </div>
             </div>
-        </div>
+        </>
+    );
+}
+
+function Meter({ label, value, max, color, note }: { label: string; value: number; max: number; color: string; note?: string }) {
+    return (
+        <>
+            <div className="mb-1.5 flex items-baseline justify-between gap-4 text-sm">
+                <span className="min-w-0 truncate">{label}</span>
+                <span className="whitespace-nowrap tabular-nums">
+                    {note && <span className="mr-3 text-ink-3">{note}</span>}
+                    <span className="font-semibold">{value.toLocaleString()}</span>
+                </span>
+            </div>
+            <div className="h-2 rounded-r bg-sunken">
+                <div className="h-full rounded-r" style={{ width: `${(value / max) * 100}%`, background: color }} />
+            </div>
+        </>
     );
 }

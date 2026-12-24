@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Empty, Figures, ORDER_STATUSES, PageHeader, Panel, pkr, shortDate, StatusBadge, statusColor, statusLabel, td, th } from "@/components/ui";
 
 interface DashboardData {
     totalRevenue: number;
@@ -25,13 +26,7 @@ interface DashboardData {
     }[];
 }
 
-const STATUS_STYLES: Record<string, { bg: string; color: string }> = {
-    DELIVERED: { bg: "#dcfce7", color: "#16a34a" },
-    PENDING: { bg: "#fef9c3", color: "#a16207" },
-    PROCESSING: { bg: "#dbeafe", color: "#2563eb" },
-    SHIPPED: { bg: "#ede9fe", color: "#7c3aed" },
-    CANCELLED: { bg: "#fee2e2", color: "#dc2626" },
-};
+const textLink = "text-sm font-semibold text-accent hover:underline";
 
 export default function DashboardPage() {
     const [data, setData] = useState<DashboardData | null>(null);
@@ -39,143 +34,141 @@ export default function DashboardPage() {
 
     useEffect(() => {
         fetch("/api/dashboard")
-            .then(r => r.json())
+            .then(r => (r.ok ? r.json() : null))
             .then(setData)
+            .catch(() => setData(null))
             .finally(() => setLoading(false));
     }, []);
 
-    if (loading) return (
-        <div style={{ padding: "32px", color: "var(--text-muted)", fontSize: "14px" }}>Loading...</div>
-    );
+    if (loading) return <Empty>Loading...</Empty>;
+    if (!data) return <Empty>Could not load the overview. Refresh the page to try again.</Empty>;
 
-    if (!data) return (
-        <div style={{ padding: "32px", color: "var(--text-muted)", fontSize: "14px" }}>Failed to load dashboard.</div>
-    );
-
+    const byStatus: Record<string, number> = {
+        PENDING: data.pendingOrders,
+        PROCESSING: data.processingOrders,
+        SHIPPED: data.shippedOrders,
+        DELIVERED: data.deliveredOrders,
+        CANCELLED: data.cancelledOrders,
+    };
     const maxRevenue = Math.max(...data.revenueByDay.map(d => d.revenue), 1);
+    const weekRevenue = data.revenueByDay.reduce((sum, d) => sum + d.revenue, 0);
 
     return (
-        <div style={{ padding: "32px", display: "flex", flexDirection: "column", gap: "24px" }}>
+        <>
+            <PageHeader title="Overview">
+                {data.pendingOrders > 0
+                    ? `${data.pendingOrders} order${data.pendingOrders !== 1 ? "s" : ""} waiting for you to start.`
+                    : "No orders waiting. You're all caught up."}
+            </PageHeader>
 
-            {/* Header */}
-            <div>
-                <h1 style={{ fontSize: "22px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "4px" }}>Overview</h1>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>Welcome back. Here's what's happening with Dhanak.</p>
-            </div>
-
-            {/* Stat Cards */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "16px" }}>
-                {[
-                    { label: "Total Revenue", value: `PKR ${data.totalRevenue.toLocaleString()}`, sub: "from delivered orders", color: "#2563eb" },
-                    { label: "Total Orders", value: data.totalOrders, sub: `${data.pendingOrders} pending`, color: "#7c3aed" },
-                    { label: "Customers", value: data.totalCustomers, sub: "registered", color: "#059669" },
-                    { label: "Products", value: data.totalProducts, sub: `${data.lowStockProducts.length} low stock`, color: "#d97706" },
-                ].map(card => (
-                    <div key={card.label} style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", padding: "20px" }}>
-                        <p style={{ fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "8px" }}>{card.label}</p>
-                        <p style={{ fontSize: "24px", fontWeight: 700, color: card.color, marginBottom: "4px" }}>{card.value}</p>
-                        <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>{card.sub}</p>
-                    </div>
-                ))}
-            </div>
-
-            {/* Order Status Breakdown */}
-            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", padding: "20px" }}>
-                <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", marginBottom: "16px" }}>Order Status Breakdown</h2>
-                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                    {[
-                        { label: "Pending", value: data.pendingOrders, ...STATUS_STYLES.PENDING },
-                        { label: "Processing", value: data.processingOrders, ...STATUS_STYLES.PROCESSING },
-                        { label: "Shipped", value: data.shippedOrders, ...STATUS_STYLES.SHIPPED },
-                        { label: "Delivered", value: data.deliveredOrders, ...STATUS_STYLES.DELIVERED },
-                        { label: "Cancelled", value: data.cancelledOrders, ...STATUS_STYLES.CANCELLED },
-                    ].map(s => (
-                        <div key={s.label} style={{ padding: "12px 20px", borderRadius: "10px", background: s.bg, display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", minWidth: "100px" }}>
-                            <span style={{ fontSize: "22px", fontWeight: 700, color: s.color }}>{s.value}</span>
-                            <span style={{ fontSize: "11px", fontWeight: 600, color: s.color, textTransform: "uppercase", letterSpacing: "0.05em" }}>{s.label}</span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-
-                {/* Revenue Chart */}
-                <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", padding: "20px" }}>
-                    <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", marginBottom: "16px" }}>Revenue — Last 7 Days</h2>
-                    <div style={{ display: "flex", alignItems: "flex-end", gap: "8px", height: "120px" }}>
-                        {data.revenueByDay.map(day => (
-                            <div key={day.label} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", height: "100%" }}>
-                                <div style={{ flex: 1, width: "100%", display: "flex", alignItems: "flex-end" }}>
-                                    <div style={{
-                                        width: "100%",
-                                        height: `${Math.max((day.revenue / maxRevenue) * 100, day.revenue > 0 ? 4 : 0)}%`,
-                                        background: day.revenue > 0 ? "#2563eb" : "var(--border)",
-                                        borderRadius: "4px 4px 0 0",
-                                        transition: "height 0.3s",
-                                    }} />
-                                </div>
-                                <span style={{ fontSize: "9px", color: "var(--text-muted)", textAlign: "center", whiteSpace: "nowrap" }}>{day.label}</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Low Stock */}
-                <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", padding: "20px" }}>
-                    <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", marginBottom: "16px" }}>Low Stock Alert</h2>
-                    {data.lowStockProducts.length === 0 ? (
-                        <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>All products well stocked ✓</p>
-                    ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                            {data.lowStockProducts.map(p => (
-                                <div key={p.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", background: "#fff7ed", borderRadius: "8px", border: "1px solid #fed7aa" }}>
-                                    <span style={{ fontSize: "13px", fontWeight: 500, color: "#7c2d12" }}>{p.name}</span>                                    <span style={{ fontSize: "12px", fontWeight: 700, color: "#dc2626", background: "#fee2e2", padding: "2px 8px", borderRadius: "6px" }}>{p.stock} left</span>
-                                </div>
+            <div className="flex flex-col gap-5">
+                <Panel title="Where your orders are" action={<Link href="/dashboard/orders" className={textLink}>View all</Link>}>
+                    <div className="px-5 pb-5">
+                        <div className="flex h-7 gap-0.5" aria-hidden="true">
+                            {data.totalOrders === 0 && <span className="flex-1 rounded bg-sunken" />}
+                            {ORDER_STATUSES.filter(s => byStatus[s] > 0).map(s => (
+                                <span
+                                    key={s}
+                                    title={`${statusLabel(s)}: ${byStatus[s]}`}
+                                    className="min-w-1.5 rounded"
+                                    style={{ flexGrow: byStatus[s], flexBasis: 0, background: statusColor(s) }}
+                                />
                             ))}
                         </div>
-                    )}
-                </div>
-            </div>
-
-            {/* Recent Orders */}
-            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", overflow: "hidden" }}>
-                <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <h2 style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>Recent Orders</h2>
-                    <Link href="/dashboard/orders" style={{ fontSize: "12px", color: "var(--blue)", fontWeight: 600, textDecoration: "none" }}>View all →</Link>
-                </div>
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                    <thead>
-                        <tr style={{ background: "var(--bg-subtle)" }}>
-                            {["Order", "Customer", "Total", "Status", "Date"].map(h => (
-                                <th key={h} style={{ padding: "10px 16px", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", textAlign: "left" }}>{h}</th>
+                        <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5">
+                            {ORDER_STATUSES.map(s => (
+                                <li key={s}>
+                                    <Link href={`/dashboard/orders?status=${s}`} className="group block">
+                                        <span className="flex items-center gap-2 text-sm text-ink-2 group-hover:text-ink group-hover:underline">
+                                            <span className="size-2.5 rounded-full" style={{ background: statusColor(s) }} />
+                                            {statusLabel(s)}
+                                        </span>
+                                        <span className="font-display text-2xl font-bold">{byStatus[s]}</span>
+                                    </Link>
+                                </li>
                             ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {data.recentOrders.length === 0 && (
-                            <tr><td colSpan={5} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>No orders yet.</td></tr>
+                        </ul>
+                    </div>
+                </Panel>
+
+                <Figures items={[
+                    { label: "Total revenue", value: pkr(data.totalRevenue), note: "from delivered orders" },
+                    { label: "Total orders", value: data.totalOrders, note: `${data.pendingOrders} pending` },
+                    { label: "Customers", value: data.totalCustomers, note: "registered" },
+                    { label: "Products", value: data.totalProducts, note: `${data.lowStockProducts.length} low on stock` },
+                ]} />
+
+                <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+                    <Panel title="Revenue, last 7 days" action={<span className="text-sm text-ink-2">{pkr(weekRevenue)}</span>}>
+                        <ul className="flex h-52 px-5 pt-8 pb-5">
+                            {data.revenueByDay.map((day, i) => (
+                                <li
+                                    key={day.label}
+                                    tabIndex={0}
+                                    aria-label={`${day.label}: ${pkr(day.revenue)}`}
+                                    className="group relative flex flex-1 flex-col items-center gap-2 rounded"
+                                >
+                                    <span className="flex w-full flex-1 items-end justify-center border-b border-line">
+                                        <span
+                                            className="w-full max-w-6 rounded-t bg-accent-fill group-hover:brightness-125"
+                                            style={{ height: `${day.revenue > 0 ? Math.max((day.revenue / maxRevenue) * 100, 3) : 0}%` }}
+                                        />
+                                    </span>
+                                    <span className="text-xs whitespace-nowrap text-ink-3">{day.label}</span>
+                                    <span className={`pointer-events-none absolute -top-7 z-10 hidden rounded-md bg-ink px-2 py-1 text-xs font-semibold whitespace-nowrap text-canvas group-hover:block group-focus:block ${i === 0 ? "left-0" : i === data.revenueByDay.length - 1 ? "right-0" : ""}`}>
+                                        {pkr(day.revenue)}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    </Panel>
+
+                    <Panel title="Low stock" action={<Link href="/dashboard/products" className={textLink}>Restock</Link>}>
+                        {data.lowStockProducts.length === 0 ? (
+                            <p className="px-5 pb-5 text-sm text-ink-2">Every active product has 10 or more left.</p>
+                        ) : (
+                            <ul className="max-h-52 overflow-y-auto px-5 pb-3">
+                                {data.lowStockProducts.map(p => (
+                                    <li key={p.id} className="flex items-center justify-between gap-3 border-t border-line py-2.5 text-sm">
+                                        <span className="min-w-0 truncate">{p.name}</span>
+                                        <span className={`shrink-0 font-semibold ${p.stock === 0 ? "text-danger" : "text-ink-2"}`}>
+                                            {p.stock === 0 ? "Sold out" : `${p.stock} left`}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
                         )}
-                        {data.recentOrders.map(order => {
-                            const s = STATUS_STYLES[order.status] ?? { bg: "var(--bg-subtle)", color: "var(--text-muted)" };
-                            return (
-                                <tr key={order.id} style={{ borderTop: "1px solid var(--border)" }}>
-                                    <td style={{ padding: "12px 16px", fontSize: "13px", fontFamily: "monospace", fontWeight: 600, color: "var(--text-primary)" }}>#{order.orderNumber}</td>
-                                    <td style={{ padding: "12px 16px", fontSize: "13px", color: "var(--text-secondary)" }}>{order.customerName ?? "—"}</td>
-                                    <td style={{ padding: "12px 16px", fontSize: "13px", fontWeight: 600, color: "var(--text-primary)" }}>PKR {order.total.toLocaleString()}</td>
-                                    <td style={{ padding: "12px 16px" }}>
-                                        <span style={{ padding: "3px 10px", borderRadius: "20px", fontSize: "11px", fontWeight: 600, background: s.bg, color: s.color }}>{order.status}</span>
-                                    </td>
-                                    <td style={{ padding: "12px 16px", fontSize: "12px", color: "var(--text-muted)" }}>
-                                        {new Date(order.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short" })}
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
-            </div>
+                    </Panel>
+                </div>
 
-        </div>
+                <Panel title="Recent orders" action={<Link href="/dashboard/orders" className={textLink}>View all</Link>}>
+                    {data.recentOrders.length === 0 ? <Empty>No orders yet.</Empty> : (
+                        <table className="w-full">
+                            <thead>
+                                <tr className="border-b border-line">
+                                    <th className={`${th} pl-5`}>Order</th>
+                                    <th className={`${th} hidden sm:table-cell`}>Date</th>
+                                    <th className={th}>Status</th>
+                                    <th className={`${th} pr-5 text-right`}>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line">
+                                {data.recentOrders.map(order => (
+                                    <tr key={order.id}>
+                                        <td className={`${td} pl-5`}>
+                                            <span className="block font-semibold">{order.customerName ?? "Guest"}</span>
+                                            <span className="block text-xs break-all text-ink-3">{order.orderNumber}</span>
+                                        </td>
+                                        <td className={`${td} hidden text-ink-2 sm:table-cell`}>{shortDate(order.createdAt)}</td>
+                                        <td className={td}><StatusBadge status={order.status} /></td>
+                                        <td className={`${td} pr-5 text-right font-semibold whitespace-nowrap tabular-nums`}>{pkr(order.total)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </Panel>
+            </div>
+        </>
     );
 }

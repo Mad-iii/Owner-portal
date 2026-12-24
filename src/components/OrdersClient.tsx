@@ -1,27 +1,19 @@
 "use client";
-import { useState } from "react";
-
-const statusStyles: Record<string, { bg: string; color: string }> = {
-    PENDING: { bg: "#fef9c3", color: "#a16207" },
-    PROCESSING: { bg: "#ede9fe", color: "#7c3aed" },
-    SHIPPED: { bg: "#dbeafe", color: "#2563eb" },
-    DELIVERED: { bg: "#dcfce7", color: "#16a34a" },
-    CANCELLED: { bg: "#fee2e2", color: "#dc2626" },
-};
+import { Fragment, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { button, Empty, ErrorNote, ORDER_STATUSES, PageHeader, Panel, pkr, shortDate, StatusBadge, statusColor, statusLabel, td, th } from "@/components/ui";
 
 const statusFlow = ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED"];
 
-function OrderRow({ order: initialOrder }: { order: any }) {
-    const [order, setOrder] = useState(initialOrder);
+function OrderRow({ order, onStatusChange }: { order: any; onStatusChange: (status: string) => void }) {
     const [expanded, setExpanded] = useState(false);
     const [updating, setUpdating] = useState(false);
+    const [error, setError] = useState("");
 
-    async function updateStatus(e: React.MouseEvent, newStatus: string) {
-        // Stop the row click from toggling expanded
-        e.stopPropagation();
-
+    async function updateStatus(newStatus: string) {
         if (updating) return;
         setUpdating(true);
+        setError("");
         try {
             const res = await fetch("/api/orders/update-status", {
                 method: "POST",
@@ -29,177 +21,149 @@ function OrderRow({ order: initialOrder }: { order: any }) {
                 body: JSON.stringify({ orderId: order.id, status: newStatus }),
             });
             const json = await res.json();
-            if (res.ok && json.ok) {
-                // Update local state so UI reflects new status immediately
-                setOrder((prev: any) => ({ ...prev, status: newStatus }));
-            } else {
-                console.error("Status update failed:", json);
-            }
+            if (!res.ok || !json.ok) throw new Error(json.error);
+            onStatusChange(newStatus);
         } catch (err) {
-            console.error("Status update error:", err);
+            console.error("Status update failed:", err);
+            setError("Could not update this order. Try again.");
         } finally {
             setUpdating(false);
         }
     }
 
-    const style = statusStyles[order.status] ?? statusStyles.PENDING;
-    const currentIdx = statusFlow.indexOf(order.status);
-    const nextStatus = statusFlow[currentIdx + 1];
+    const nextStatus = order.status === "CANCELLED" ? undefined : statusFlow[statusFlow.indexOf(order.status) + 1];
+    const finished = order.status === "DELIVERED" || order.status === "CANCELLED";
 
     return (
-        <>
-            <tr
-                style={{ borderBottom: "1px solid var(--border)", cursor: "pointer" }}
-                onClick={() => setExpanded(prev => !prev)}
-            >
-                <td style={{ padding: "14px 20px", fontSize: "13px", fontWeight: 700, color: "var(--blue)", fontFamily: "monospace" }}>
-                    {order.orderNumber}
+        <Fragment>
+            <tr className={`cursor-pointer transition-colors hover:bg-sunken ${expanded ? "bg-sunken" : ""}`} onClick={() => setExpanded(e => !e)}>
+                <td className={`${td} pl-3 sm:pl-4`}>
+                    <div className="flex items-start gap-2">
+                        <button
+                            aria-expanded={expanded}
+                            aria-label={`Details for order ${order.orderNumber}`}
+                            onClick={(e) => { e.stopPropagation(); setExpanded(x => !x); }}
+                            className="rounded p-0.5 text-ink-3"
+                        >
+                            <ChevronRight size={16} className={`transition-transform ${expanded ? "rotate-90" : ""}`} />
+                        </button>
+                        <div className="min-w-0">
+                            <span className="block font-semibold">{order.customerName ?? "Guest"}</span>
+                            <span className="block text-xs break-all text-ink-3">{order.orderNumber}</span>
+                        </div>
+                    </div>
                 </td>
-                <td style={{ padding: "14px 20px" }}>
-                    <div style={{ fontSize: "13px", fontWeight: 500, color: "var(--text-primary)" }}>{order.customerName ?? "Guest"}</div>
-                    {order.phone && <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{order.phone}</div>}
+                <td className={`${td} hidden max-w-56 text-ink-2 lg:table-cell`}>
+                    <span className="block truncate">{order.address ?? "No address"}</span>
                 </td>
-                <td style={{ padding: "14px 20px", fontSize: "12px", color: "var(--text-secondary)" }}>
-                    {order.address ?? "—"}
-                </td>
-                <td style={{ padding: "14px 20px", fontSize: "13px", color: "var(--text-secondary)" }}>
+                <td className={`${td} hidden whitespace-nowrap text-ink-2 md:table-cell`}>
                     {order.items.length} item{order.items.length !== 1 ? "s" : ""}
                 </td>
-                <td style={{ padding: "14px 20px", fontSize: "12px", color: "var(--text-muted)" }}>
-                    {new Date(order.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })}
-                </td>
-                <td style={{ padding: "14px 20px" }}>
-                    <span style={{ padding: "3px 10px", borderRadius: "20px", fontSize: "11px", fontWeight: 600, background: style.bg, color: style.color }}>
-                        {order.status}
-                    </span>
-                </td>
-                <td style={{ padding: "14px 20px", fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", textAlign: "right" }}>
-                    PKR {order.total.toLocaleString()}
-                </td>
+                <td className={`${td} hidden whitespace-nowrap text-ink-2 sm:table-cell`}>{shortDate(order.createdAt)}</td>
+                <td className={td}><StatusBadge status={order.status} /></td>
+                <td className={`${td} pr-5 text-right font-semibold whitespace-nowrap tabular-nums`}>{pkr(order.total)}</td>
             </tr>
 
             {expanded && (
-                <tr style={{ background: "var(--bg-subtle)" }}>
-                    <td colSpan={7} style={{ padding: "16px 20px" }}>
-                        <div style={{ display: "flex", gap: "32px", flexWrap: "wrap" }}>
-                            {/* Items */}
-                            <div style={{ flex: 1, minWidth: "200px" }}>
-                                <p style={{ fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "8px" }}>Items</p>
-                                {order.items.map((item: any) => (
-                                    <div key={item.id} style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", color: "var(--text-primary)", marginBottom: "4px" }}>
-                                        <span>{item.name} × {item.quantity}</span>
-                                        <span style={{ color: "var(--text-muted)" }}>PKR {item.price.toLocaleString()}</span>
-                                    </div>
-                                ))}
+                <tr className="bg-sunken">
+                    <td colSpan={6} className="px-4 pt-3 pb-5 sm:pl-11">
+                        <div className="grid gap-6 text-sm md:grid-cols-[2fr_2fr_auto]">
+                            <div>
+                                <h3 className="mb-2 font-semibold">Items</h3>
+                                <ul className="flex flex-col gap-1.5">
+                                    {order.items.map((item: any) => (
+                                        <li key={item.id} className="flex justify-between gap-4">
+                                            <span>{item.name} × {item.quantity}</span>
+                                            <span className="whitespace-nowrap text-ink-2 tabular-nums">{pkr(item.price)}</span>
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
 
-                            {/* Shipping */}
-                            <div style={{ flex: 1, minWidth: "200px" }}>
-                                <p style={{ fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "8px" }}>Shipping</p>
-                                <p style={{ fontSize: "13px", color: "var(--text-primary)", marginBottom: "4px" }}>{order.customerName}</p>
-                                {order.phone && <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "4px" }}>{order.phone}</p>}
-                                {order.address && <p style={{ fontSize: "13px", color: "var(--text-secondary)" }}>{order.address}</p>}
+                            <div>
+                                <h3 className="mb-2 font-semibold">Ship to</h3>
+                                <p>{order.customerName ?? "Guest"}</p>
+                                {order.phone && <p className="text-ink-2">{order.phone}</p>}
+                                {order.address && <p className="text-ink-2">{order.address}</p>}
                             </div>
 
-                            {/* Actions */}
-                            <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: "180px" }}>
-                                <p style={{ fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "0px" }}>Update Status</p>
-
-                                {nextStatus && order.status !== "CANCELLED" && (
-                                    <button
-                                        onClick={(e) => updateStatus(e, nextStatus)}
-                                        disabled={updating}
-                                        style={{
-                                            padding: "8px 16px", borderRadius: "8px", fontSize: "12px", fontWeight: 600,
-                                            background: "var(--blue)", color: "white", border: "none", cursor: updating ? "not-allowed" : "pointer",
-                                            opacity: updating ? 0.6 : 1,
-                                        }}
-                                    >
-                                        {updating ? "Updating..." : `Mark as ${nextStatus}`}
+                            <div className="flex flex-col gap-2 md:w-48">
+                                <h3 className="font-semibold">Update status</h3>
+                                {nextStatus && (
+                                    <button onClick={() => updateStatus(nextStatus)} disabled={updating} className={button.primary}>
+                                        {updating ? "Updating..." : `Mark as ${statusLabel(nextStatus).toLowerCase()}`}
                                     </button>
                                 )}
-
-                                {order.status !== "CANCELLED" && order.status !== "DELIVERED" && (
-                                    <button
-                                        onClick={(e) => updateStatus(e, "CANCELLED")}
-                                        disabled={updating}
-                                        style={{
-                                            padding: "8px 16px", borderRadius: "8px", fontSize: "12px", fontWeight: 600,
-                                            background: "#fee2e2", color: "#dc2626", border: "none", cursor: updating ? "not-allowed" : "pointer",
-                                            opacity: updating ? 0.6 : 1,
-                                        }}
-                                    >
-                                        Cancel Order
+                                {!finished && (
+                                    <button onClick={() => updateStatus("CANCELLED")} disabled={updating} className={button.danger}>
+                                        Cancel order
                                     </button>
                                 )}
-
-                                {(order.status === "DELIVERED" || order.status === "CANCELLED") && (
-                                    <p style={{ fontSize: "12px", color: "var(--text-muted)", fontStyle: "italic" }}>No further actions</p>
-                                )}
+                                {finished && <p className="text-ink-2">This order is {statusLabel(order.status).toLowerCase()}. Nothing left to do.</p>}
+                                {error && <ErrorNote>{error}</ErrorNote>}
                             </div>
                         </div>
                     </td>
                 </tr>
             )}
-        </>
+        </Fragment>
     );
 }
 
-export default function OrdersClient({ orders }: { orders: any[] }) {
-    const counts = {
-        all: orders.length,
-        pending: orders.filter(o => o.status === "PENDING").length,
-        delivered: orders.filter(o => o.status === "DELIVERED").length,
-        cancelled: orders.filter(o => o.status === "CANCELLED").length,
-    };
+export default function OrdersClient({ orders: initialOrders, initialStatus }: { orders: any[]; initialStatus?: string }) {
+    const [orders, setOrders] = useState(initialOrders);
+    const [filter, setFilter] = useState(ORDER_STATUSES.find(s => s === initialStatus) ?? "ALL");
+
+    const tabs = ["ALL", ...ORDER_STATUSES];
+    const count = (tab: string) => (tab === "ALL" ? orders.length : orders.filter(o => o.status === tab).length);
+    const visible = filter === "ALL" ? orders : orders.filter(o => o.status === filter);
 
     return (
-        <div style={{ padding: "32px" }}>
-            <div style={{ marginBottom: "24px" }}>
-                <h1 style={{ fontSize: "22px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "4px" }}>Orders</h1>
-                <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>Click any row to see details and update status</p>
-            </div>
+        <>
+            <PageHeader title="Orders">Open an order to see its items and move it along.</PageHeader>
 
-            <div style={{ display: "flex", gap: "10px", marginBottom: "24px", flexWrap: "wrap" }}>
-                {[
-                    { label: "All", value: counts.all, color: "#2563eb" },
-                    { label: "Pending", value: counts.pending, color: "#a16207" },
-                    { label: "Delivered", value: counts.delivered, color: "#16a34a" },
-                    { label: "Cancelled", value: counts.cancelled, color: "#dc2626" },
-                ].map(item => (
-                    <div key={item.label} style={{
-                        padding: "8px 16px", background: "var(--bg-card)", border: "1px solid var(--border)",
-                        borderRadius: "8px", display: "flex", alignItems: "center", gap: "8px",
-                    }}>
-                        <span style={{ fontSize: "13px", color: "var(--text-secondary)" }}>{item.label}</span>
-                        <span style={{ fontSize: "12px", fontWeight: 700, background: item.color + "18", color: item.color, padding: "2px 8px", borderRadius: "20px" }}>
-                            {item.value}
-                        </span>
-                    </div>
+            <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+                {tabs.map(tab => (
+                    <button
+                        key={tab}
+                        onClick={() => setFilter(tab)}
+                        aria-pressed={filter === tab}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${filter === tab ? "border-ink bg-ink font-semibold text-canvas" : "border-line bg-surface text-ink-2 hover:text-ink"}`}
+                    >
+                        {tab !== "ALL" && <span className="size-2 rounded-full" style={{ background: statusColor(tab) }} />}
+                        {tab === "ALL" ? "All" : statusLabel(tab)}
+                        <span className="tabular-nums opacity-75">{count(tab)}</span>
+                    </button>
                 ))}
             </div>
 
-            <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", overflow: "hidden" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                    <thead>
-                        <tr style={{ borderBottom: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
-                            {["Order #", "Customer", "Address", "Items", "Date", "Status", "Total"].map((h, i) => (
-                                <th key={h} style={{
-                                    padding: "12px 20px", fontSize: "11px", fontWeight: 600,
-                                    color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em",
-                                    textAlign: i === 6 ? "right" : "left",
-                                }}>{h}</th>
+            <Panel>
+                {visible.length === 0 ? (
+                    <Empty>{orders.length === 0 ? "No orders yet." : `No ${statusLabel(filter).toLowerCase()} orders.`}</Empty>
+                ) : (
+                    <table className="w-full">
+                        <thead>
+                            <tr className="border-b border-line">
+                                <th className={`${th} pl-10 sm:pl-11`}>Customer</th>
+                                <th className={`${th} hidden lg:table-cell`}>Address</th>
+                                <th className={`${th} hidden md:table-cell`}>Items</th>
+                                <th className={`${th} hidden sm:table-cell`}>Date</th>
+                                <th className={th}>Status</th>
+                                <th className={`${th} pr-5 text-right`}>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                            {visible.map(order => (
+                                <OrderRow
+                                    key={order.id}
+                                    order={order}
+                                    onStatusChange={status => setOrders(all => all.map(o => (o.id === order.id ? { ...o, status } : o)))}
+                                />
                             ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {orders.map((order) => <OrderRow key={order.id} order={order} />)}
-                    </tbody>
-                </table>
-                {orders.length === 0 && (
-                    <div style={{ textAlign: "center", padding: "64px", color: "var(--text-muted)", fontSize: "14px" }}>No orders yet.</div>
+                        </tbody>
+                    </table>
                 )}
-            </div>
-        </div>
+            </Panel>
+        </>
     );
 }
